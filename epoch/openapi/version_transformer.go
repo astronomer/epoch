@@ -2,7 +2,9 @@ package openapi
 
 import (
 	"fmt"
+	"maps"
 	"reflect"
+	"slices"
 
 	"github.com/astronomer/epoch/epoch"
 	"github.com/getkin/kin-openapi/openapi3"
@@ -447,52 +449,24 @@ func CloneSchema(original *openapi3.Schema) *openapi3.Schema {
 		return nil
 	}
 
-	clone := &openapi3.Schema{
-		Type:        &openapi3.Types{},
-		Format:      original.Format,
-		Description: original.Description,
-		Example:     original.Example,
-		Enum:        make([]interface{}, len(original.Enum)),
-		Default:     original.Default,
-	}
-
-	// Deep copy Type slice
+	clone := *original
+	clone.Extensions = maps.Clone(original.Extensions)
+	clone.OneOf = slices.Clone(original.OneOf)
+	clone.AnyOf = slices.Clone(original.AnyOf)
+	clone.AllOf = slices.Clone(original.AllOf)
+	clone.Type = &openapi3.Types{}
 	if original.Type != nil {
-		*clone.Type = make(openapi3.Types, len(*original.Type))
-		copy(*clone.Type, *original.Type)
+		*clone.Type = slices.Clone(*original.Type)
 	}
+	clone.Enum = append(make([]any, 0, len(original.Enum)), original.Enum...)
+	clone.Min = clonePtr(original.Min)
+	clone.Max = clonePtr(original.Max)
+	clone.MultipleOf = clonePtr(original.MultipleOf)
+	clone.MaxLength = clonePtr(original.MaxLength)
+	clone.MaxItems = clonePtr(original.MaxItems)
+	clone.MaxProps = clonePtr(original.MaxProps)
+	clone.Required = slices.Clone(original.Required)
 
-	// Copy enums
-	copy(clone.Enum, original.Enum)
-
-	// Copy numeric constraints
-	if original.Min != nil {
-		min := *original.Min
-		clone.Min = &min
-	}
-	if original.Max != nil {
-		max := *original.Max
-		clone.Max = &max
-	}
-	clone.ExclusiveMin = original.ExclusiveMin
-	clone.ExclusiveMax = original.ExclusiveMax
-
-	// Copy string constraints
-	if original.MaxLength != nil {
-		maxLen := *original.MaxLength
-		clone.MaxLength = &maxLen
-	}
-	clone.MinLength = original.MinLength
-	clone.Pattern = original.Pattern
-
-	// Copy array constraints
-	if original.MaxItems != nil {
-		maxItems := *original.MaxItems
-		clone.MaxItems = &maxItems
-	}
-	clone.MinItems = original.MinItems
-
-	// Copy properties
 	if original.Properties != nil {
 		clone.Properties = make(map[string]*openapi3.SchemaRef, len(original.Properties))
 		for k, v := range original.Properties {
@@ -507,19 +481,15 @@ func CloneSchema(original *openapi3.Schema) *openapi3.Schema {
 		}
 	}
 
-	// Copy required array
-	if original.Required != nil {
-		clone.Required = make([]string, len(original.Required))
-		copy(clone.Required, original.Required)
+	return &clone
+}
+
+func clonePtr[T any](p *T) *T {
+	if p == nil {
+		return nil
 	}
-
-	// Copy items
-	clone.Items = original.Items
-
-	// Copy additionalProperties
-	clone.AdditionalProperties = original.AdditionalProperties
-
-	return clone
+	v := *p
+	return &v
 }
 
 // Helper function to remove an item from a string slice

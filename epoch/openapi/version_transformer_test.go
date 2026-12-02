@@ -568,6 +568,73 @@ var _ = Describe("VersionTransformer", func() {
 				clone.Properties["field2"] = openapi3.NewSchemaRef("", &openapi3.Schema{Type: &openapi3.Types{"integer"}})
 				Expect(original.Properties).To(HaveLen(1))
 			})
+
+			It("keeps every keyword of the schema and its properties", func() {
+				minimum, maximum, multipleOf := 1.0, 10.0, 2.0
+				maxLength, maxItems, maxProps := uint64(64), uint64(5), uint64(3)
+				hasAdditional := false
+				field := &openapi3.Schema{
+					Extensions:  map[string]any{"x-mcp-hidden": true},
+					Type:        &openapi3.Types{"string"},
+					Title:       "Field",
+					Description: "Deprecated: use other",
+					Enum:        []any{},
+					Nullable:    true,
+					ReadOnly:    true,
+					Deprecated:  true,
+					MaxLength:   &maxLength,
+					MinLength:   1,
+					Pattern:     "^[a-z]+$",
+				}
+				original := &openapi3.Schema{
+					Extensions:   map[string]any{"x-order": 1},
+					OneOf:        openapi3.SchemaRefs{{Ref: "#/components/schemas/A"}},
+					AnyOf:        openapi3.SchemaRefs{{Ref: "#/components/schemas/B"}},
+					AllOf:        openapi3.SchemaRefs{{Ref: "#/components/schemas/C"}},
+					Not:          &openapi3.SchemaRef{Ref: "#/components/schemas/D"},
+					Type:         &openapi3.Types{"object"},
+					Title:        "Object",
+					Format:       "custom",
+					Description:  "Test schema",
+					Enum:         []any{"a"},
+					Default:      "a",
+					Example:      "a",
+					ExternalDocs: &openapi3.ExternalDocs{URL: "https://example.com"},
+					UniqueItems:  true,
+					ExclusiveMin: true,
+					ExclusiveMax: true,
+					Nullable:     true,
+					ReadOnly:     true,
+					WriteOnly:    true,
+					Deprecated:   true,
+					XML:          &openapi3.XML{Name: "object"},
+					Min:          &minimum,
+					Max:          &maximum,
+					MultipleOf:   &multipleOf,
+					MinItems:     1,
+					MaxItems:     &maxItems,
+					Items:        &openapi3.SchemaRef{Ref: "#/components/schemas/E"},
+					Required:     []string{"field"},
+					Properties:   openapi3.Schemas{"field": openapi3.NewSchemaRef("", field)},
+					MinProps:     1,
+					MaxProps:     &maxProps,
+					AdditionalProperties: openapi3.AdditionalProperties{
+						Has: &hasAdditional,
+					},
+					Discriminator: &openapi3.Discriminator{PropertyName: "type"},
+				}
+
+				clone := CloneSchema(original)
+
+				Expect(clone).To(Equal(original))
+
+				clone.Extensions["x-order"] = 2
+				clone.Properties["field"].Value.Extensions["x-mcp-hidden"] = false
+				*clone.Min = 5
+				Expect(original.Extensions["x-order"]).To(Equal(1))
+				Expect(field.Extensions["x-mcp-hidden"]).To(BeTrue())
+				Expect(*original.Min).To(Equal(1.0))
+			})
 		})
 
 		Context("changeAppliesToType", func() {
